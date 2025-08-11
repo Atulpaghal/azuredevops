@@ -45,7 +45,7 @@ steps:
     provider: 'azurerm'
     command: 'apply'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
-    environmentServiceNameAzureRM: 'AzureServiceConnection'
+    environmentServiceNameAzureRM: 'AzureSP-Terraform'
     vars: |
       client_id=$(client_id)
       client_secret=$(client_secret)
