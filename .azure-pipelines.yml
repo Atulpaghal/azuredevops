@@ -1,0 +1,58 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  # These will be overridden in Azure DevOps Pipeline UI or Variable Group
+  cluster_name: 'my-aks-cluster'
+  location: 'eastus'
+  node_count: 2
+
+steps:
+- task: TerraformInstaller@1
+  inputs:
+    terraformVersion: '1.7.5'
+
+- task: TerraformTaskV4@4
+  displayName: 'Terraform Init'
+  inputs:
+    provider: 'azurerm'
+    command: 'init'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
+
+- task: TerraformTaskV4@4
+  displayName: 'Terraform Plan'
+  inputs:
+    provider: 'azurerm'
+    command: 'plan'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
+    environmentServiceNameAzureRM: 'AzureServiceConnection'
+    vars: |
+      client_id=$(client_id)
+      client_secret=$(client_secret)
+      tenant_id=$(tenant_id)
+      subscription_id=$(subscription_id)
+      cluster_name=$(cluster_name)
+      location=$(location)
+      node_count=$(node_count)
+
+- task: TerraformTaskV4@4
+  displayName: 'Terraform Apply'
+  inputs:
+    provider: 'azurerm'
+    command: 'apply'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
+    environmentServiceNameAzureRM: 'AzureServiceConnection'
+    vars: |
+      client_id=$(client_id)
+      client_secret=$(client_secret)
+      tenant_id=$(tenant_id)
+      subscription_id=$(subscription_id)
+      cluster_name=$(cluster_name)
+      location=$(location)
+      node_count=$(node_count)
+    args: '-auto-approve'
