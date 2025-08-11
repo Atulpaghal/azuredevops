@@ -3,10 +3,8 @@ trigger:
     include:
       - main
 
-# Use only one pool section: either Microsoft-hosted or self-hosted agent
-# If using a self-hosted agent named 'terraform agent':
 pool:
-  name: terraform agent
+  vmImage: 'ubuntu-latest'  # ✅ This uses a Microsoft-hosted agent
 
 variables:
   cluster_name: 'my-aks-cluster'
@@ -15,7 +13,6 @@ variables:
 
 steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@1
-  displayName: 'Install Terraform'
   inputs:
     terraformVersion: '1.7.5'
 
