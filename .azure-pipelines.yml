@@ -4,7 +4,7 @@ trigger:
       - main
 
 pool:
-  name: terraform agent
+  name: terraform agent   # Ensure this pool has a suitable agent online
 
 variables:
   cluster_name: 'my-aks-cluster'
@@ -19,17 +19,22 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Init'
   inputs:
-    provider: 'none'
+    provider: 'azurerm'
     command: 'init'
+    backendServiceArm: 'AzureSP-Terraform'               # Your Azure service connection name
+    backendAzureRmResourceGroupName: 'tfstate-rg'        # Resource group with your storage account
+    backendAzureRmStorageAccountName: 'tfstateaccount'   # Storage account name for tfstate
+    backendAzureRmContainerName: 'tfstate'               # Blob container name for tfstate
+    backendAzureRmKey: 'aks.tfstate'                      # State file name
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
 
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Plan'
   inputs:
-    provider: 'azurerm'   # Change here
+    provider: 'azurerm'
     command: 'plan'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
-    environmentServiceNameAzureRM: 'AzureSP-Terraform'  # Your Azure service connection
+    environmentServiceNameAzureRM: 'AzureSP-Terraform'   # Same service connection
     vars: |
       client_id=$(client_id)
       client_secret=$(client_secret)
@@ -42,7 +47,7 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Apply'
   inputs:
-    provider: 'azurerm'    # Change here
+    provider: 'azurerm'
     command: 'apply'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
     environmentServiceNameAzureRM: 'AzureSP-Terraform'
