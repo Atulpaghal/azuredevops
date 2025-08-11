@@ -4,7 +4,7 @@ trigger:
       - main
 
 pool:
-  vmImage: 'ubuntu-latest'  # ✅ This uses a Microsoft-hosted agent
+  name: Azure Pipelines
 
 variables:
   cluster_name: 'my-aks-cluster'
