@@ -3,8 +3,10 @@ trigger:
     include:
       - main
 
+# Use only one pool section: either Microsoft-hosted or self-hosted agent
+# If using a self-hosted agent named 'terraform agent':
 pool:
-  vmImage: 'ubuntu-latest'
+  name: terraform agent
 
 variables:
   cluster_name: 'my-aks-cluster'
@@ -13,6 +15,7 @@ variables:
 
 steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@1
+  displayName: 'Install Terraform'
   inputs:
     terraformVersion: '1.7.5'
 
@@ -29,7 +32,7 @@ steps:
     provider: 'azurerm'
     command: 'plan'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
-    environmentServiceNameAzureRM: 'AzureSP-Terraform'  # Name of your service connection
+    environmentServiceNameAzureRM: 'AzureSP-Terraform'
     vars: |
       client_id=$(client_id)
       client_secret=$(client_secret)
