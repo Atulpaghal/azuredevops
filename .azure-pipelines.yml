@@ -26,7 +26,7 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Plan'
   inputs:
-    provider: 'azurerm'
+    provider: 'none'
     command: 'plan'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
     environmentServiceNameAzureRM: 'AzureSP-Terraform'
@@ -42,7 +42,7 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Apply'
   inputs:
-    provider: 'azurerm'
+    provider: 'none'
     command: 'apply'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
     environmentServiceNameAzureRM: 'AzureSP-Terraform'
