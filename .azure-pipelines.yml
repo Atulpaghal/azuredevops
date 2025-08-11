@@ -26,10 +26,10 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Plan'
   inputs:
-    provider: 'none'
+    provider: 'azurerm'   # Change here
     command: 'plan'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
-    environmentServiceNameAzureRM: 'AzureSP-Terraform'
+    environmentServiceNameAzureRM: 'AzureSP-Terraform'  # Your Azure service connection
     vars: |
       client_id=$(client_id)
       client_secret=$(client_secret)
@@ -42,7 +42,7 @@ steps:
 - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
   displayName: 'Terraform Apply'
   inputs:
-    provider: 'none'
+    provider: 'azurerm'    # Change here
     command: 'apply'
     workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
     environmentServiceNameAzureRM: 'AzureSP-Terraform'
