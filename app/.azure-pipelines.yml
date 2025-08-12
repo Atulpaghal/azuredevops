@@ -44,6 +44,7 @@ stages:
     pool:
       name: terraform agent
     steps:
+    - checkout: self       # <-- This is critical to get your repo files including k8s/
     - task: AzureCLI@2
       inputs:
         azureSubscription: $(azureSubscription)
@@ -59,7 +60,8 @@ stages:
           echo "Deploy app with new image tag"
           kubectl apply -f k8s/namespace.yaml
           
-          # Substitute image tag in deployment.yaml before applying
-          sed -i "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
+          # macOS sed fix: add '' for in-place edit (if agent is macOS)
+          sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
+          
           kubectl apply -f k8s/deployment.yaml -n $(namespace)
           kubectl apply -f k8s/service.yaml -n $(namespace)
