@@ -12,6 +12,7 @@ variables:
   aksResourceGroup: my-aks-cluster-rg
   aksClusterName: my-aks-cluster
   namespace: app1
+  fullImageName: '$(acrLoginServer)/$(imageName):latest'
 
 pool:
   name: terraform agent
@@ -80,8 +81,8 @@ stages:
           - script: |
               kubectl apply -f app/k8s/namespace.yaml
 
-              # Inject ACR login server into deployment
-              sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" app/k8s/deployment.yaml | kubectl apply -f -
+              # Inject full image name into deployment.yaml and apply
+              sed "s|<IMAGE_NAME>|$(acrLoginServer)/$(imageName):latest|g" app/k8s/deployment.yaml | kubectl apply -f -
 
               kubectl apply -f app/k8s/service.yaml
             displayName: "Apply Kubernetes Manifests"
