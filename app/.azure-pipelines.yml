@@ -14,7 +14,7 @@ variables:
   namespace: app1
 
 pool:
-  vmImage: 'ubuntu-latest'
+  name: terraform agent
 
 stages:
   - stage: BuildAndPush
