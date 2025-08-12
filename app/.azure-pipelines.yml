@@ -2,6 +2,7 @@ trigger: none
 
 variables:
   azureSubscription: 'AzureSP-Terraform'
+  acrsp: 'acrservice'
   resourceGroup: 'my-aks-cluster-rg'
   aksClusterName: 'my-aks-cluster'
   acrName: 'atulpaghal2025xyz'
@@ -21,7 +22,7 @@ stages:
 
     - task: AzureCLI@2
       inputs:
-        azureSubscription: $(azureSubscription)
+        azureSubscription: $(acrsp)
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
