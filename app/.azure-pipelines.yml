@@ -1,14 +1,13 @@
 trigger: none
 
 variables:
-  # Azure & AKS info
   azureSubscription: 'AzureSP-Terraform'
   resourceGroup: 'my-aks-cluster-rg'
   aksClusterName: 'my-aks-cluster'
-  acrName: 'atulpaghal2025xyz'  # Your ACR login server prefix
-  imageName: 'myapp'            # Docker image name
+  acrName: 'atulpaghal2025xyz'
+  imageName: 'myapp'
   namespace: 'app1'
-  containerRegistry: 'atulpaghal2025xyz.azurecr.io'  # ACR full login server
+  containerRegistry: 'atulpaghal2025xyz.azurecr.io'
 
 stages:
 - stage: Build_and_Push
@@ -18,6 +17,8 @@ stages:
     pool:
       name: terraform agent
     steps:
+    - checkout: self
+
     - task: AzureCLI@2
       inputs:
         azureSubscription: $(azureSubscription)
@@ -26,13 +27,13 @@ stages:
         inlineScript: |
           echo "Logging in to ACR..."
           az acr login --name $(acrName)
-          
+
           echo "Build Docker image"
           docker build -t $(containerRegistry)/$(imageName):$(Build.BuildId) .
-          
+
           echo "Push Docker image"
           docker push $(containerRegistry)/$(imageName):$(Build.BuildId)
-          
+
           echo "Set image tag as pipeline variable"
           echo "##vso[task.setvariable variable=tag]$(Build.BuildId)"
 
@@ -44,7 +45,13 @@ stages:
     pool:
       name: terraform agent
     steps:
-    - checkout: self       # <-- This is critical to get your repo files including k8s/
+    - checkout: self
+
+    - script: |
+        echo "Listing k8s directory:"
+        ls -l k8s
+      displayName: 'Verify k8s manifests are present'
+
     - task: AzureCLI@2
       inputs:
         azureSubscription: $(azureSubscription)
@@ -53,15 +60,14 @@ stages:
         inlineScript: |
           echo "Get AKS credentials"
           az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
-          
+
           echo "Create namespace if not exists"
           kubectl get namespace $(namespace) || kubectl create namespace $(namespace)
-          
+
           echo "Deploy app with new image tag"
           kubectl apply -f k8s/namespace.yaml
-          
-          # macOS sed fix: add '' for in-place edit (if agent is macOS)
+
           sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
-          
+
           kubectl apply -f k8s/deployment.yaml -n $(namespace)
           kubectl apply -f k8s/service.yaml -n $(namespace)
