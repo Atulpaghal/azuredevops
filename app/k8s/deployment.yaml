@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: flask-app
-          image: <ACR_LOGIN_SERVER>/flask-sample-app:latest
+          image: atulpaghal2025xyz.azurecr.io/flask-sample-app:latest
           ports:
             - containerPort: 5000
           imagePullPolicy: Always
