@@ -50,7 +50,7 @@ stages:
   dependsOn: Build_and_Push
   variables:
     - name: tag
-      value: $[ dependencies.Build_and_Push.jobs.Build.outputs['BuildAndPushImage.tag'] ]
+      value: $[ dependencies.Build_and_Push.outputs['Build.BuildAndPushImage.tag'] ]
   jobs:
   - job: Deploy
     displayName: Deploy Job
@@ -80,7 +80,6 @@ stages:
         scriptLocation: inlineScript
         workingDirectory: app
         inlineScript: |
-          # Export pipeline variables
           export namespace=$(namespace)
           export containerRegistry=$(containerRegistry)
           export imageName=$(imageName)
@@ -93,3 +92,21 @@ stages:
           kubectl get namespace $namespace || kubectl create namespace $namespace
 
           echo "DEBUG: containerRegistry=$containerRegistry"
+          echo "DEBUG: imageName=$imageName"
+          echo "DEBUG: tag=$tag"
+          echo "DEBUG: namespace=$namespace"
+
+          if [[ -z "$containerRegistry" || -z "$imageName" || -z "$tag" ]]; then
+            echo "❌ One or more required variables are empty!"
+            exit 1
+          fi
+
+          echo "Substituting image tag into deployment.yaml"
+          sed -i '' "s|image: .*|image: $containerRegistry/$imageName:$tag|g" k8s/deployment.yaml
+
+          echo "Updated deployment.yaml:"
+          cat k8s/deployment.yaml
+
+          echo "Applying deployment"
+          kubectl apply -f k8s/deployment.yaml -n $namespace
+          kubectl apply -f k8s/service.yaml -n $namespace
