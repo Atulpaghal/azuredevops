@@ -7,7 +7,7 @@ variables:
   acrName: 'atulpaghal2025xyz'
   imageName: 'myapp'
   namespace: 'app1'
-  containerRegistry: '$(acrName).azurecr.io' # Use the ACR name to construct the full registry path
+  containerRegistry: '$(acrName).azurecr.io'
 
 stages:
 - stage: Build_and_Push
@@ -26,13 +26,7 @@ stages:
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
-          # Use az acr build for a more secure and efficient way to build and push images
-          # It builds the image inside ACR, eliminating the need for a Docker daemon on the agent
-          # and a separate login step.
           az acr build --registry $(acrName) --image $(imageName):$(Build.BuildId) .
-
-          # Set image tag as a pipeline variable for use in later stages
-          # This is the recommended way to pass information between stages
           echo "##vso[task.setvariable variable=tag;isOutput=true]$(Build.BuildId)"
       name: setTag
 
@@ -57,16 +51,25 @@ stages:
         workingDirectory: app
         inlineScript: |
           # Retrieve AKS credentials
-          # Use --overwrite-existing to ensure the current context is set
           az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
 
           # Create namespace if it doesn't exist
           kubectl get namespace $(namespace) >/dev/null 2>&1 || kubectl create namespace $(namespace)
 
-          # Use kubectl to update the deployment image directly
-          # This is a cleaner and more reliable way than using sed
-          echo "Updating deployment with image: $(containerRegistry)/$(imageName):$(tag)"
-          kubectl set image deployment/myapp-deployment myapp=$(containerRegistry)/$(imageName):$(tag) -n $(namespace)
+          # --- FIX FOR DEPLOYMENT NOT FOUND ERROR ---
+          # Check if the deployment exists before attempting to set the image.
+          if kubectl get deployment myapp-deployment -n $(namespace) >/dev/null 2>&1; then
+            # Deployment exists, so we update the image.
+            echo "Updating existing deployment with image: $(containerRegistry)/$(imageName):$(tag)"
+            kubectl set image deployment/myapp-deployment myapp=$(containerRegistry)/$(imageName):$(tag) -n $(namespace)
+          else
+            # Deployment doesn't exist, so we create it.
+            echo "Creating new deployment from k8s/deployment.yaml"
+            # Substitute the image tag in the manifest file before applying.
+            sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
+            kubectl apply -f k8s/deployment.yaml -n $(namespace)
+          fi
 
-          # Optional: You can still apply other manifest files if needed
-          # kubectl apply -f k8s/service.yaml
+          # Apply the service manifest.
+          echo "Applying service manifest..."
+          kubectl apply -f k8s/service.yaml -n $(namespace)
