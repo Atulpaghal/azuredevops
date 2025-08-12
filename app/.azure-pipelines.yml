@@ -66,17 +66,24 @@ stages:
         scriptLocation: inlineScript
         workingDirectory: app
         inlineScript: |
+          # Export pipeline variables so they're available in this shell
+          export namespace=$(namespace)
+          export containerRegistry=$(containerRegistry)
+          export imageName=$(imageName)
+          export tag=$(tag)
+
           echo "Get AKS credentials"
-          az aks get-credentials --resource-group $resourceGroup --name $aksClusterName --overwrite-existing
+          az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
 
           echo "Create namespace if not exists"
           kubectl get namespace $namespace || kubectl create namespace $namespace
 
-          echo "Deploy app with new image tag"
-          kubectl apply -f k8s/namespace.yaml
+          echo "DEBUG: containerRegistry=$containerRegistry"
+          echo "DEBUG: imageName=$imageName"
+          echo "DEBUG: tag=$tag"
+          echo "DEBUG: namespace=$namespace"
 
           echo "Substituting image tag into deployment.yaml"
-          echo "DEBUG: image=$containerRegistry/$imageName:$tag"
           sed -i '' "s|image: .*|image: $containerRegistry/$imageName:$tag|g" k8s/deployment.yaml
 
           echo "Updated deployment.yaml:"
