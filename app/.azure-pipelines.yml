@@ -3,7 +3,7 @@ trigger: none
 variables:
   # Azure & AKS info
   azureSubscription: 'AzureSP-Terraform'
-  resourceGroup: 'myResourceGroup'
+  resourceGroup: 'my-aks-cluster-rg'
   aksClusterName: 'my-aks-cluster'
   acrName: 'atulpaghal2025xyz'  # Your ACR login server prefix
   imageName: 'myapp'            # Docker image name
