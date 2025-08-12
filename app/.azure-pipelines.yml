@@ -49,7 +49,7 @@ stages:
 
     - script: |
         echo "Listing k8s directory:"
-        ls -l k8s
+        ls -l azuredevops/app/k8s
       displayName: 'Verify k8s manifests are present'
 
     - task: AzureCLI@2
@@ -65,9 +65,9 @@ stages:
           kubectl get namespace $(namespace) || kubectl create namespace $(namespace)
 
           echo "Deploy app with new image tag"
-          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f azuredevops/app/k8s/namespace.yaml
 
-          sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
+          sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" azuredevops/app/k8s/deployment.yaml
 
-          kubectl apply -f k8s/deployment.yaml -n $(namespace)
-          kubectl apply -f k8s/service.yaml -n $(namespace)
+          kubectl apply -f azuredevops/app/k8s/deployment.yaml -n $(namespace)
+          kubectl apply -f azuredevops/app/k8s/service.yaml -n $(namespace)
