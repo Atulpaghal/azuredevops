@@ -55,32 +55,33 @@ stages:
         ls -l app
       displayName: 'Debug folder structure'
 
-    # ✅ Corrected: Check inside app/k8s
+    # ✅ Check inside app/k8s
     - script: ls -l k8s
       workingDirectory: app
       displayName: 'Verify k8s manifests are present'
 
-- task: AzureCLI@2
-  inputs:
-    azureSubscription: $(azureSubscription)
-    scriptType: bash
-    scriptLocation: inlineScript
-    workingDirectory: app
-    inlineScript: |
-      echo "Get AKS credentials"
-      az aks get-credentials --resource-group ${resourceGroup} --name ${aksClusterName} --overwrite-existing
+    # ✅ Main deployment logic
+    - task: AzureCLI@2
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: bash
+        scriptLocation: inlineScript
+        workingDirectory: app
+        inlineScript: |
+          echo "Get AKS credentials"
+          az aks get-credentials --resource-group ${resourceGroup} --name ${aksClusterName} --overwrite-existing
 
-      echo "Create namespace if not exists"
-      kubectl get namespace ${namespace} || kubectl create namespace ${namespace}
+          echo "Create namespace if not exists"
+          kubectl get namespace ${namespace} || kubectl create namespace ${namespace}
 
-      echo "Deploy app with new image tag"
-      kubectl apply -f k8s/namespace.yaml
+          echo "Deploy app with new image tag"
+          kubectl apply -f k8s/namespace.yaml
 
-      echo "Substituting image tag into deployment.yaml"
-      sed -i '' "s|image: .*|image: ${containerRegistry}/${imageName}:${tag}|g" k8s/deployment.yaml
+          echo "Substituting image tag into deployment.yaml"
+          sed -i '' "s|image: .*|image: ${containerRegistry}/${imageName}:${tag}|g" k8s/deployment.yaml
 
-      echo "Updated deployment.yaml:"
-      cat k8s/deployment.yaml
+          echo "Updated deployment.yaml:"
+          cat k8s/deployment.yaml
 
-      kubectl apply -f k8s/deployment.yaml -n ${namespace}
-      kubectl apply -f k8s/service.yaml -n ${namespace}
+          kubectl apply -f k8s/deployment.yaml -n ${namespace}
+          kubectl apply -f k8s/service.yaml -n ${namespace}
