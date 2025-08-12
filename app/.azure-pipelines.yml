@@ -47,9 +47,19 @@ stages:
     steps:
     - checkout: self
 
+    # DEBUG STEP: List directories to locate k8s folder
     - script: |
-        echo "Listing k8s directory:"
-        ls -l azuredevops/app/k8s
+        echo "Listing root directory contents:"
+        ls -l
+        echo "Listing azuredevops directory contents:"
+        ls -l azuredevops
+        echo "Listing app directory contents:"
+        ls -l azuredevops/app
+      displayName: 'Debug folder structure'
+
+    # Verify k8s manifests are present (working directory set)
+    - script: ls -l k8s
+      workingDirectory: azuredevops/app
       displayName: 'Verify k8s manifests are present'
 
     - task: AzureCLI@2
@@ -57,6 +67,7 @@ stages:
         azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
+        workingDirectory: azuredevops/app  # Set working directory so all paths are local
         inlineScript: |
           echo "Get AKS credentials"
           az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
@@ -65,9 +76,9 @@ stages:
           kubectl get namespace $(namespace) || kubectl create namespace $(namespace)
 
           echo "Deploy app with new image tag"
-          kubectl apply -f azuredevops/app/k8s/namespace.yaml
+          kubectl apply -f k8s/namespace.yaml
 
-          sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" azuredevops/app/k8s/deployment.yaml
+          sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
 
-          kubectl apply -f azuredevops/app/k8s/deployment.yaml -n $(namespace)
-          kubectl apply -f azuredevops/app/k8s/service.yaml -n $(namespace)
+          kubectl apply -f k8s/deployment.yaml -n $(namespace)
+          kubectl apply -f k8s/service.yaml -n $(namespace)
