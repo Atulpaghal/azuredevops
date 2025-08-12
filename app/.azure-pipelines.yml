@@ -47,19 +47,17 @@ stages:
     steps:
     - checkout: self
 
-    # DEBUG STEP: List directories to locate k8s folder
+    # DEBUG STEP
     - script: |
         echo "Listing root directory contents:"
         ls -l
-        echo "Listing azuredevops directory contents:"
-        ls -l azuredevops
         echo "Listing app directory contents:"
-        ls -l azuredevops/app
+        ls -l app
       displayName: 'Debug folder structure'
 
-    # Verify k8s manifests are present (working directory set)
+    # ✅ Corrected: Check inside app/k8s
     - script: ls -l k8s
-      workingDirectory: azuredevops/app
+      workingDirectory: app
       displayName: 'Verify k8s manifests are present'
 
     - task: AzureCLI@2
@@ -67,7 +65,7 @@ stages:
         azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
-        workingDirectory: azuredevops/app  # Set working directory so all paths are local
+        workingDirectory: app  # ✅ Set correct working directory
         inlineScript: |
           echo "Get AKS credentials"
           az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
