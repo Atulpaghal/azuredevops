@@ -1,5 +1,4 @@
-trigger:
-- main   # or your branch name
+trigger: none
 
 variables:
   # Azure & AKS info
