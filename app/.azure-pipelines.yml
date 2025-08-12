@@ -8,9 +8,9 @@ variables:
   acrName: atulpaghal2025xyz
   acrLoginServer: atulpaghal2025xyz.azurecr.io
   azureSubscription: AzureSP-Terraform       # Azure RM connection for AKS
-  acrServiceConnection: acrservice           # Docker Registry service connection for ACR
-  aksResourceGroup: my-aks-cluster-rg        # Your AKS resource group
-  aksClusterName: my-aks-cluster             # Your AKS cluster name
+  acrServiceConnection: acrservice           # (Not used in manual push anymore)
+  aksResourceGroup: my-aks-cluster-rg
+  aksClusterName: my-aks-cluster
   namespace: app1
 
 pool:
@@ -24,36 +24,36 @@ stages:
         steps:
           - checkout: self
 
-          # Login to ACR using Docker task (uses acrservice connection)
-          - task: Docker@2
-            displayName: "Login to ACR"
-            inputs:
-              command: login
-              containerRegistry: $(acrServiceConnection)
-
-          # Build Docker image with full tag including registry
+          # Build Docker image with full ACR tag
           - script: |
+              echo "Building Docker image..."
               docker build -t $(acrLoginServer)/$(imageName):latest -f app/Dockerfile ./app
             displayName: "Build Docker Image"
 
-          # Show docker images to verify
+          # List Docker images for debugging
           - script: docker images
             displayName: "List Docker Images"
 
-          # Debug: print variables
+          # Debugging variables
           - script: |
               echo "ACR Login Server: $(acrLoginServer)"
               echo "Image Name: $(imageName)"
-              echo "Full Image Tag: $(acrLoginServer)/$(imageName):latest"
+              echo "Full Tag: $(acrLoginServer)/$(imageName):latest"
             displayName: "Print Docker Image Variables"
 
-          # Push Docker image (only image name:tag - registry handled by containerRegistry)
-          - task: Docker@2
-            displayName: "Push Docker Image to ACR"
+          # Manually push the image to ACR using Azure CLI
+          - task: AzureCLI@2
+            displayName: "Manually Push Docker Image to ACR"
             inputs:
-              command: push
-              containerRegistry: $(acrServiceConnection)
-              tags: $(imageName):latest
+              azureSubscription: $(azureSubscription)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "Logging in to ACR..."
+                az acr login --name $(acrName)
+
+                echo "Pushing image to ACR..."
+                docker push $(acrLoginServer)/$(imageName):latest
 
   - stage: DeployToAKS
     displayName: "Deploy to AKS"
@@ -63,6 +63,7 @@ stages:
         steps:
           - checkout: self
 
+          # Get AKS credentials
           - task: AzureCLI@2
             displayName: "Get AKS Credentials"
             inputs:
@@ -75,8 +76,12 @@ stages:
                   --name $(aksClusterName) \
                   --overwrite-existing
 
+          # Apply Kubernetes manifests
           - script: |
               kubectl apply -f k8s/namespace.yaml
+
+              # Inject ACR login server into deployment
               sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" k8s/deployment.yaml | kubectl apply -f -
+
               kubectl apply -f k8s/service.yaml
             displayName: "Apply Kubernetes Manifests"
