@@ -1,12 +1,16 @@
-trigger: none
+trigger:
+  branches:
+    include:
+      - main
 
 variables:
   imageName: flask-sample-app
   acrName: atulpaghal2025xyz
   acrLoginServer: atulpaghal2025xyz.azurecr.io
-  azureSubscription: AzureSP-Terraform       # Change this if your service connection has a different name
-  aksResourceGroup: my-aks-cluster-rg        # Replace with your actual RG name
-  aksClusterName: my-aks-cluster             # Replace with your actual AKS name
+  azureSubscription: AzureSP-Terraform       # Azure Resource Manager connection (for AKS access)
+  acrServiceConnection: acrservice           # Docker Registry service connection (for ACR)
+  aksResourceGroup: my-aks-cluster-rg        # Replace with your actual RG
+  aksClusterName: my-aks-cluster             # Replace with your AKS cluster name
   namespace: app1
 
 pool:
@@ -24,21 +28,22 @@ stages:
             displayName: "Login to ACR"
             inputs:
               command: login
-              containerRegistry: $(azureSubscription)
+              containerRegistry: $(acrServiceConnection)
 
           - task: Docker@2
             displayName: "Build Docker Image"
             inputs:
               command: build
               Dockerfile: app/Dockerfile
+              buildContext: ./app
               tags: |
                 $(acrLoginServer)/$(imageName):latest
-              buildContext: ./app
 
           - task: Docker@2
             displayName: "Push Docker Image to ACR"
             inputs:
               command: push
+              containerRegistry: $(acrServiceConnection)
               tags: |
                 $(acrLoginServer)/$(imageName):latest
 
