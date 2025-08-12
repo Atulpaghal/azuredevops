@@ -82,5 +82,5 @@ stages:
           echo "Updated deployment.yaml:"
           cat k8s/deployment.yaml
 
-          kubectl apply -f k8s/deployment.yaml -n $namespace
-          kubectl apply -f k8s/service.yaml -n $namespace
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
