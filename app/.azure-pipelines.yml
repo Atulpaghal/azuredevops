@@ -7,14 +7,14 @@ variables:
   imageName: flask-sample-app
   acrName: atulpaghal2025xyz
   acrLoginServer: atulpaghal2025xyz.azurecr.io
-  azureSubscription: AzureSP-Terraform       # Azure Resource Manager connection (for AKS access)
-  acrServiceConnection: acrservice           # Docker Registry service connection (for ACR)
-  aksResourceGroup: my-aks-cluster-rg        # Replace with your actual RG
-  aksClusterName: my-aks-cluster             # Replace with your AKS cluster name
+  azureSubscription: AzureSP-Terraform       # Azure RM connection for AKS
+  acrServiceConnection: acrservice           # Docker Registry service connection for ACR
+  aksResourceGroup: my-aks-cluster-rg        # Your AKS resource group
+  aksClusterName: my-aks-cluster             # Your AKS cluster name
   namespace: app1
 
 pool:
-  name: terraform agent
+  vmImage: 'ubuntu-latest'
 
 stages:
   - stage: BuildAndPush
@@ -24,21 +24,23 @@ stages:
         steps:
           - checkout: self
 
+          # Login to ACR using Docker task (uses acrservice connection)
           - task: Docker@2
             displayName: "Login to ACR"
             inputs:
               command: login
               containerRegistry: $(acrServiceConnection)
 
-          - task: Docker@2
+          # Explicit docker build with manual script to control tagging
+          - script: |
+              docker build -t $(acrLoginServer)/$(imageName):latest -f app/Dockerfile ./app
             displayName: "Build Docker Image"
-            inputs:
-              command: build
-              Dockerfile: app/Dockerfile
-              buildContext: ./app
-              tags: |
-                $(acrLoginServer)/$(imageName):latest
 
+          # Show all images to verify tagging
+          - script: docker images
+            displayName: "List Docker Images"
+
+          # Push the tagged image to ACR
           - task: Docker@2
             displayName: "Push Docker Image to ACR"
             inputs:
