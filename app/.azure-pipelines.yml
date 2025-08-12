@@ -40,14 +40,21 @@ stages:
           - script: docker images
             displayName: "List Docker Images"
 
-          # Push the tagged image to ACR
+          # Debug: print variables to verify
+          - script: |
+              echo "ACR Login Server: $(acrLoginServer)"
+              echo "Image Name: $(imageName)"
+              echo "Full Image Tag: $(acrLoginServer)/$(imageName):latest"
+            displayName: "Print Docker Image Variables"
+
+          # Push the tagged image to ACR (hardcoded tag for debugging)
           - task: Docker@2
             displayName: "Push Docker Image to ACR"
             inputs:
               command: push
               containerRegistry: $(acrServiceConnection)
               tags: |
-                $(acrLoginServer)/$(imageName):latest
+                atulpaghal2025xyz.azurecr.io/flask-sample-app:latest
 
   - stage: DeployToAKS
     displayName: "Deploy to AKS"
