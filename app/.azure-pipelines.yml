@@ -16,7 +16,7 @@ stages:
 - stage: Build_and_Push
   displayName: Build and Push Docker image
   jobs:
-  - job: Build  # 👈 Explicitly named
+  - job: Build
     displayName: Build Job
     pool:
       name: terraform agent
@@ -24,7 +24,7 @@ stages:
     - checkout: self
 
     - task: AzureCLI@2
-      name: BuildAndPushImage  # 👈 Required for output variable
+      name: BuildAndPushImage
       inputs:
         azureSubscription: $(azureSubscription)
         scriptType: bash
@@ -49,7 +49,8 @@ stages:
   displayName: Deploy to AKS
   dependsOn: Build_and_Push
   variables:
-    tag: "$[ dependencies.Build_and_Push.jobs.Build.outputs['BuildAndPushImage.tag'] ]"  # ✅ Fixed: full expression quoted
+    - name: tag
+      value: $[ dependencies.Build_and_Push.jobs.Build.outputs['BuildAndPushImage.tag'] ]
   jobs:
   - job: Deploy
     displayName: Deploy Job
@@ -92,22 +93,3 @@ stages:
           kubectl get namespace $namespace || kubectl create namespace $namespace
 
           echo "DEBUG: containerRegistry=$containerRegistry"
-          echo "DEBUG: imageName=$imageName"
-          echo "DEBUG: tag=$tag"
-          echo "DEBUG: namespace=$namespace"
-
-          # Validate required variables
-          if [[ -z "$containerRegistry" || -z "$imageName" || -z "$tag" ]]; then
-            echo "❌ One or more required variables are empty!"
-            exit 1
-          fi
-
-          echo "Substituting image tag into deployment.yaml"
-          sed -i '' "s|image: .*|image: $containerRegistry/$imageName:$tag|g" k8s/deployment.yaml
-
-          echo "Updated deployment.yaml:"
-          cat k8s/deployment.yaml
-
-          echo "Applying deployment"
-          kubectl apply -f k8s/deployment.yaml -n $namespace
-          kubectl apply -f k8s/service.yaml -n $namespace
