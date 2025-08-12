@@ -47,7 +47,6 @@ stages:
     steps:
     - checkout: self
 
-    # Debug the folder structure
     - script: |
         echo "Listing root directory contents:"
         ls -l
@@ -66,7 +65,7 @@ stages:
         scriptLocation: inlineScript
         workingDirectory: app
         inlineScript: |
-          # Export pipeline variables so they're available in this shell
+          # Export pipeline variables
           export namespace=$(namespace)
           export containerRegistry=$(containerRegistry)
           export imageName=$(imageName)
@@ -83,11 +82,18 @@ stages:
           echo "DEBUG: tag=$tag"
           echo "DEBUG: namespace=$namespace"
 
+          # Validate required variables
+          if [[ -z "$containerRegistry" || -z "$imageName" || -z "$tag" ]]; then
+            echo "❌ One or more required variables are empty!"
+            exit 1
+          fi
+
           echo "Substituting image tag into deployment.yaml"
           sed -i '' "s|image: .*|image: $containerRegistry/$imageName:$tag|g" k8s/deployment.yaml
 
           echo "Updated deployment.yaml:"
           cat k8s/deployment.yaml
 
+          echo "Applying deployment"
           kubectl apply -f k8s/deployment.yaml -n $namespace
           kubectl apply -f k8s/service.yaml -n $namespace
