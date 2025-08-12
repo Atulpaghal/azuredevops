@@ -20,6 +20,7 @@ stages:
     - checkout: self
 
     - task: AzureCLI@2
+      name: BuildAndPushImage
       inputs:
         azureSubscription: $(azureSubscription)
         scriptType: bash
@@ -34,12 +35,13 @@ stages:
           echo "Push Docker image"
           docker push $(containerRegistry)/$(imageName):$(Build.BuildId)
 
-          echo "Set image tag as pipeline variable"
-          echo "##vso[task.setvariable variable=tag]$(Build.BuildId)"
+          echo "##vso[task.setvariable variable=tag;isOutput=true]$(Build.BuildId)"
 
 - stage: Deploy
   displayName: Deploy to AKS
   dependsOn: Build_and_Push
+  variables:
+    tag: $[ dependencies.Build_and_Push.jobs.Build.outputs['BuildAndPushImage.tag'] ]
   jobs:
   - job: Deploy
     pool:
