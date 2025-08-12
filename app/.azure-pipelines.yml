@@ -1,75 +1,69 @@
 trigger: none
 
 variables:
-  azureSubscription: 'AzureSP-Terraform'
-  resourceGroup: 'my-aks-cluster-rg'
-  aksClusterName: 'my-aks-cluster'
-  acrName: 'atulpaghal2025xyz'
-  imageName: 'flask-app'
-  namespace: 'app1'
-  containerRegistry: '$(acrName).azurecr.io'
+  imageName: flask-sample-app
+  acrName: atulpaghal2025xyz
+  acrLoginServer: atulpaghal2025xyz.azurecr.io
+  azureSubscription: AzureSP-Terraform       # Change this if your service connection has a different name
+  aksResourceGroup: my-aks-cluster-rg        # Replace with your actual RG name
+  aksClusterName: my-aks-cluster             # Replace with your actual AKS name
+  namespace: app1
+
+pool:
+  vmImage: 'ubuntu-latest'
 
 stages:
-- stage: Build_and_Push
-  displayName: 'Build and Push Docker image'
-  jobs:
-  - job: Build
-    pool:
-      name: terraform agent
-    steps:
-    - checkout: self
+  - stage: BuildAndPush
+    displayName: "Build and Push Docker Image to ACR"
+    jobs:
+      - job: Build
+        steps:
+          - checkout: self
 
-    - task: AzureCLI@2
-      displayName: 'Build and Push Docker Image'
-      inputs:
-        azureSubscription: $(azureSubscription)
-        scriptType: bash
-        scriptLocation: inlineScript
-        inlineScript: |
-          az acr build --registry $(acrName) --image $(imageName):$(Build.BuildId) .
-          echo "##vso[task.setvariable variable=tag;isOutput=true]$(Build.BuildId)"
-      name: setTag
+          - task: Docker@2
+            displayName: "Login to ACR"
+            inputs:
+              command: login
+              containerRegistry: $(azureSubscription)
 
-- stage: Deploy
-  displayName: 'Deploy to AKS'
-  dependsOn: Build_and_Push
-  variables:
-    tag: $[ stageDependencies.Build_and_Push.Build.outputs['setTag.tag'] ]
-  jobs:
-  - job: Deploy
-    pool:
-      name: terraform agent
-    steps:
-    - checkout: self
+          - task: Docker@2
+            displayName: "Build Docker Image"
+            inputs:
+              command: build
+              Dockerfile: app/Dockerfile
+              tags: |
+                $(acrLoginServer)/$(imageName):latest
+              buildContext: ./app
 
-    - task: AzureCLI@2
-      displayName: 'Deploy to AKS'
-      inputs:
-        azureSubscription: $(azureSubscription)
-        scriptType: bash
-        scriptLocation: inlineScript
-        workingDirectory: app
-        inlineScript: |
-          # Retrieve AKS credentials
-          az aks get-credentials --resource-group $(resourceGroup) --name $(aksClusterName) --overwrite-existing
+          - task: Docker@2
+            displayName: "Push Docker Image to ACR"
+            inputs:
+              command: push
+              tags: |
+                $(acrLoginServer)/$(imageName):latest
 
-          # Create namespace if it doesn't exist
-          kubectl get namespace $(namespace) >/dev/null 2>&1 || kubectl create namespace $(namespace)
+  - stage: DeployToAKS
+    displayName: "Deploy to AKS"
+    dependsOn: BuildAndPush
+    jobs:
+      - job: Deploy
+        steps:
+          - checkout: self
 
-          # --- FIX FOR DEPLOYMENT NOT FOUND ERROR ---
-          # Check if the deployment exists before attempting to set the image.
-          if kubectl get deployment myapp-deployment -n $(namespace) >/dev/null 2>&1; then
-            # Deployment exists, so we update the image.
-            echo "Updating existing deployment with image: $(containerRegistry)/$(imageName):v1"
-            kubectl set image deployment/myapp-deployment myapp=$(containerRegistry)/$(imageName):v1 -n $(namespace)
-          else
-            # Deployment doesn't exist, so we create it.
-            echo "Creating new deployment from k8s/deployment.yaml"
-            # Substitute the image tag in the manifest file before applying.
-            sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):v1|g" k8s/deployment.yaml
-            kubectl apply -f k8s/deployment.yaml -n $(namespace)
-          fi
+          - task: AzureCLI@2
+            displayName: "Get AKS Credentials"
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az aks get-credentials \
+                  --resource-group $(aksResourceGroup) \
+                  --name $(aksClusterName) \
+                  --overwrite-existing
 
-          # Apply the service manifest.
-          echo "Applying service manifest..."
-          kubectl apply -f k8s/service.yaml -n $(namespace)
+          - script: |
+              kubectl apply -f k8s/namespace.yaml
+              sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" k8s/deployment.yaml | kubectl apply -f -
+              kubectl apply -f k8s/service.yaml
+            displayName: "Apply Kubernetes Manifests"
