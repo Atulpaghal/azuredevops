@@ -15,6 +15,6 @@ spec:
     spec:
       containers:
       - name: flask-app
-        image: atulpaghal2025xyz.azurecr.io/flask-app:v1
+        image: "atulpaghal2025xyz.azurecr.io/flask-app:v1"
         ports:
         - containerPort: 5000
