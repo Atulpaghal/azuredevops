@@ -5,7 +5,7 @@ variables:
   resourceGroup: 'my-aks-cluster-rg'
   aksClusterName: 'my-aks-cluster'
   acrName: 'atulpaghal2025xyz'
-  imageName: 'myapp'
+  imageName: 'flask-app'
   namespace: 'app1'
   containerRegistry: '$(acrName).azurecr.io'
 
@@ -60,13 +60,13 @@ stages:
           # Check if the deployment exists before attempting to set the image.
           if kubectl get deployment myapp-deployment -n $(namespace) >/dev/null 2>&1; then
             # Deployment exists, so we update the image.
-            echo "Updating existing deployment with image: $(containerRegistry)/$(imageName):$(tag)"
-            kubectl set image deployment/myapp-deployment myapp=$(containerRegistry)/$(imageName):$(tag) -n $(namespace)
+            echo "Updating existing deployment with image: $(containerRegistry)/$(imageName):v1"
+            kubectl set image deployment/myapp-deployment myapp=$(containerRegistry)/$(imageName):v1 -n $(namespace)
           else
             # Deployment doesn't exist, so we create it.
             echo "Creating new deployment from k8s/deployment.yaml"
             # Substitute the image tag in the manifest file before applying.
-            sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):$(tag)|g" k8s/deployment.yaml
+            sed -i '' "s|image: .*|image: $(containerRegistry)/$(imageName):v1|g" k8s/deployment.yaml
             kubectl apply -f k8s/deployment.yaml -n $(namespace)
           fi
 
