@@ -8,7 +8,6 @@ variables:
   acrName: atulpaghal2025xyz
   acrLoginServer: atulpaghal2025xyz.azurecr.io
   azureSubscription: AzureSP-Terraform       # Azure RM connection for AKS
-  acrServiceConnection: acrservice           # (Not used in manual push anymore)
   aksResourceGroup: my-aks-cluster-rg
   aksClusterName: my-aks-cluster
   namespace: app1
@@ -24,36 +23,26 @@ stages:
         steps:
           - checkout: self
 
-          # Build Docker image with full ACR tag
-          - script: |
-              echo "Building Docker image..."
-              docker build -t $(acrLoginServer)/$(imageName):latest -f app/Dockerfile ./app
-            displayName: "Build Docker Image"
-
-          # List Docker images for debugging
-          - script: docker images
-            displayName: "List Docker Images"
-
-          # Debugging variables
-          - script: |
-              echo "ACR Login Server: $(acrLoginServer)"
-              echo "Image Name: $(imageName)"
-              echo "Full Tag: $(acrLoginServer)/$(imageName):latest"
-            displayName: "Print Docker Image Variables"
-
-          # Manually push the image to ACR using Azure CLI
+          # Build and push Docker image for linux/amd64 using buildx
           - task: AzureCLI@2
-            displayName: "Manually Push Docker Image to ACR"
+            displayName: "Build and Push Docker Image using Buildx"
             inputs:
               azureSubscription: $(azureSubscription)
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
-                echo "Logging in to ACR..."
+                echo "Logging into ACR..."
                 az acr login --name $(acrName)
 
-                echo "Pushing image to ACR..."
-                docker push $(acrLoginServer)/$(imageName):latest
+                echo "Setting up Docker Buildx..."
+                docker buildx create --use || true
+
+                echo "Building and pushing image for linux/amd64..."
+                docker buildx build \
+                  --platform linux/amd64 \
+                  -t $(acrLoginServer)/$(imageName):latest \
+                  -f app/Dockerfile ./app \
+                  --push
 
   - stage: DeployToAKS
     displayName: "Deploy to AKS"
@@ -80,9 +69,8 @@ stages:
           - script: |
               kubectl apply -f app/k8s/namespace.yaml
 
-              # Inject ACR login server into deployment
+              # Replace image registry placeholder in deployment.yaml and apply
               sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" app/k8s/deployment.yaml | kubectl apply -f -
 
               kubectl apply -f app/k8s/service.yaml
             displayName: "Apply Kubernetes Manifests"
-
