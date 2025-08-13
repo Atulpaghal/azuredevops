@@ -1,0 +1,46 @@
+trigger: none
+
+pool:
+  name: terraform agent   # Ensure this pool has a suitable agent online
+
+variables:
+  cluster_name: 'my-aks-cluster'
+  location: 'eastus'
+  node_count: 2
+
+steps:
+# Install specific Terraform version
+- task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@1
+  inputs:
+    terraformVersion: '1.7.5'
+
+# Terraform Init
+- task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+  displayName: 'Terraform Init'
+  inputs:
+    provider: 'azurerm'
+    command: 'init'
+    backendServiceArm: 'AzureSP-Terraform'               # Your Azure service connection
+    backendAzureRmResourceGroupName: 'tfstate-rg'
+    backendAzureRmStorageAccountName: 'tfstateaccount'
+    backendAzureRmContainerName: 'tfstate'
+    backendAzureRmKey: 'aks.tfstate'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
+
+# Terraform Destroy
+- task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+  displayName: 'Terraform Destroy'
+  inputs:
+    provider: 'azurerm'
+    command: 'destroy'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/terraform'
+    environmentServiceNameAzureRM: 'AzureSP-Terraform'
+    vars: |
+      client_id=$(client_id)
+      client_secret=$(client_secret)
+      tenant_id=$(tenant_id)
+      subscription_id=$(subscription_id)
+      cluster_name=$(cluster_name)
+      location=$(location)
+      node_count=$(node_count)
+    args: '-auto-approve'
