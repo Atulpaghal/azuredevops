@@ -24,11 +24,11 @@ stages:
           - checkout: self
 
           - script: |
-              docker build -t $(acrLoginServer)/$(imageName):latest -f app/Dockerfile ./app
+              docker build -t $(acrLoginServer)/$(imageName):latest -f app1/Dockerfile ./app1
             displayName: "Build Docker Image"
 
           - task: AzureCLI@2
-            displayName: "Push to ACR"
+            displayName: "Push Docker Image to ACR"
             inputs:
               azureSubscription: $(azureSubscription)
               scriptType: bash
@@ -58,8 +58,9 @@ stages:
                   --overwrite-existing
 
           - script: |
-              kubectl apply -f app/k8s/namespace.yaml
+              kubectl apply -f app1/k8s/namespace.yaml
 
-              sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" app/k8s/deployment.yaml | kubectl apply -f -
-              kubectl apply -f app/k8s/service.yaml
-            displayName: "Apply K8s YAML"
+              sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" app1/k8s/deployment.yaml | kubectl apply -f -
+
+              kubectl apply -f app1/k8s/service.yaml
+            displayName: "Apply Kubernetes Manifests"
