@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: helm-chart/flask-sample-app   # <-- Update this path accordingly
+  helmChartPath: my-app/helm   # ✅ Updated path to where Chart.yaml lives
 
 pool:
   name: terraform agent
