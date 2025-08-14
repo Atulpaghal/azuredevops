@@ -106,7 +106,7 @@ stages:
             CHART_PATH="$(Pipeline.Workspace)/helm-chart/flask-sample-app"
             echo "✅ Using CHART_PATH=$CHART_PATH"
 
-            if [ ! -f "$CHART_PATH/chart.yaml" ]; then
+            if [ ! -f "$CHART_PATH/Chart.yaml" ]; then
               echo "❌ Error: Could not find Chart.yaml at $CHART_PATH"
               exit 1
             fi
