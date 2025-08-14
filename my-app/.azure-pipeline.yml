@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: my-app/helm  # <-- Update this path if your chart lives elsewhere
+  helmChartPath: my-app/helm  # <-- Update this to your actual chart folder relative path
 
 pool:
   name: terraform agent
@@ -26,7 +26,7 @@ stages:
         - checkout: self
 
         - script: |
-            echo "🔍 Checking Helm chart source folder contents:"
+            echo "🔍 Listing Helm chart source folder contents:"
             ls -laR $(helmChartPath)
           displayName: "Debug: List Helm Chart Source Folder"
 
@@ -55,7 +55,7 @@ stages:
           inputs:
             SourceFolder: $(helmChartPath)
             Contents: '**'
-            TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart/$(imageName)
+            TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
 
         - publish: $(Build.ArtifactStagingDirectory)/helm-chart
           artifact: helm-chart
@@ -89,29 +89,30 @@ stages:
                 --overwrite-existing
 
         - script: |
-            echo "📁 Contents of downloaded helm-chart artifact:"
+            echo "📁 Listing all files under downloaded helm-chart artifact:"
             ls -laR $(Pipeline.Workspace)/helm-chart
-          displayName: "Debug: Helm Chart Contents"
+          displayName: "Debug: List downloaded helm-chart artifact"
 
         - script: |
-            echo "📁 Verifying Chart.yaml existence..."
+            echo "🔎 Searching for Chart.yaml files:"
             find $(Pipeline.Workspace)/helm-chart -name Chart.yaml
           displayName: "Debug: Find Chart.yaml"
 
         - script: |
+            CHART_PATH=$(find $(Pipeline.Workspace)/helm-chart -name Chart.yaml -exec dirname {} \; | head -n1)
+            echo "Detected CHART_PATH=$CHART_PATH"
+            if [ -z "$CHART_PATH" ]; then
+              echo "❌ Error: Could not find Chart.yaml, aborting."
+              exit 1
+            fi
+
             echo "Ensuring namespace exists..."
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
-          displayName: "Ensure Namespace Exists"
-
-        - script: |
-            # Auto-discover the helm chart folder containing Chart.yaml
-            CHART_PATH=$(find $(Pipeline.Workspace)/helm-chart -name Chart.yaml -exec dirname {} \;)
-            echo "Deploying Helm release for color: $(activeColor)"
-            echo "Helm Chart path detected as: $CHART_PATH"
 
             RELEASE_NAME=$(imageName)-$(activeColor)
             IMAGE_TAG=$(Build.BuildId)
 
+            echo "Deploying Helm release $RELEASE_NAME from $CHART_PATH"
             helm upgrade --install $RELEASE_NAME "$CHART_PATH" \
               --namespace $(namespace) \
               --set image.repository=$(acrLoginServer)/$(imageName) \
@@ -119,9 +120,7 @@ stages:
               --set replicaCount=2 \
               --set service.type=NodePort \
               --set activeColor=$(activeColor)
-          displayName: "Deploy with Helm (Blue-Green)"
 
-        - script: |
             echo "Switching service selector to color=$(activeColor)..."
             if kubectl get svc $(imageName)-svc -n $(namespace); then
               kubectl patch svc $(imageName)-svc -n $(namespace) -p \
@@ -129,4 +128,4 @@ stages:
             else
               echo "⚠️ Service $(imageName)-svc not found, skipping patch."
             fi
-          displayName: "Blue-Green: Switch Service Selector"
+          displayName: "Deploy with Helm (Blue-Green) and Switch Service"
