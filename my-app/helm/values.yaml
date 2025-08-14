@@ -1,0 +1,8 @@
+replicaCount: 2
+image:
+  repository: ""
+  tag: ""
+service:
+  type: NodePort
+  port: 80
+activeColor: blue
