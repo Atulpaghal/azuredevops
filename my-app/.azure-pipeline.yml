@@ -11,7 +11,8 @@ variables:
   aksResourceGroup: my-aks-cluster-rg
   aksClusterName: my-aks-cluster
   namespace: app3
-  activeColor: blue # toggle between 'blue' and 'green'
+  activeColor: blue # This can be toggled manually or automated
+  helmChartPath: my-app/helm
 
 pool:
   name: terraform agent
@@ -28,8 +29,10 @@ stages:
         - checkout: self
 
         - script: |
-            echo "Building Docker image for linux/amd64 platform..."
-            docker build --platform linux/amd64 -t $(acrLoginServer)/$(imageName):$(Build.BuildId) -f app/Dockerfile ./app
+            echo "Building Docker image..."
+            docker build --platform linux/amd64 \
+              -t $(acrLoginServer)/$(imageName):$(Build.BuildId) \
+              -f my-app/Dockerfile ./my-app
           displayName: "Build Docker Image"
 
         - script: docker images
@@ -45,24 +48,36 @@ stages:
               az acr login --name $(acrName)
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
+        # Verify chart path
+        - script: |
+            echo "Checking Helm chart files:"
+            ls -R $(helmChartPath)
+          displayName: "Verify Helm Chart Directory"
+
         # Publish Helm chart as artifact
-        - publish: my-app/helm
+        - publish: $(helmChartPath)
           artifact: helm-chart
 
 # ---------------------------------------------------
-# Stage 2: Deploy to AKS via Helm (Blue-Green)
+# Stage 2: Deploy to AKS using Helm
 # ---------------------------------------------------
 - stage: DeployToAKS
-  displayName: "Deploy to AKS using Helm (Blue-Green)"
+  displayName: "Deploy to AKS with Helm (Blue-Green)"
   dependsOn: BuildAndPush
   jobs:
     - job: Deploy
       steps:
         - checkout: self
 
-        # Download Helm chart artifact
+        # Download Helm chart
         - download: current
           artifact: helm-chart
+
+        # Install Helm
+        - task: HelmInstaller@1
+          displayName: "Install Helm"
+          inputs:
+            helmVersionToInstall: '3.13.3'
 
         # Get AKS credentials
         - task: AzureCLI@2
@@ -82,40 +97,33 @@ stages:
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
           displayName: "Ensure Namespace Exists"
 
-        # Deploy using Helm with blue-green strategy
+        # Deploy using Helm
         - task: AzureCLI@2
-          displayName: "Deploy via Helm (Blue-Green)"
+          displayName: "Deploy with Helm (Blue-Green)"
           inputs:
             azureSubscription: $(azureSubscription)
             scriptType: bash
             scriptLocation: inlineScript
             inlineScript: |
-              COLOR=$(activeColor)
-              RELEASE_NAME=$(imageName)-$COLOR
+              RELEASE_NAME=$(imageName)-$(activeColor)
               IMAGE_TAG=$(Build.BuildId)
 
-              echo "Deploying with Helm release: $RELEASE_NAME"
-              echo "Image Tag: $IMAGE_TAG"
-
-              helm upgrade --install $RELEASE_NAME helm-chart/app3 \
+              echo "Deploying Helm release: $RELEASE_NAME"
+              helm upgrade --install $RELEASE_NAME $(Pipeline.Workspace)/helm-chart \
                 --namespace $(namespace) \
                 --set image.repository=$(acrLoginServer)/$(imageName) \
                 --set image.tag=$IMAGE_TAG \
                 --set replicaCount=2 \
                 --set service.type=NodePort \
-                --set activeColor=$COLOR
+                --set activeColor=$(activeColor)
 
-              echo "Switching service selector to color=$COLOR"
-              kubectl patch service $(imageName)-svc -n $(namespace) -p \
-                "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$COLOR\"}}}"
-
-        # (Optional) Cleanup old color (e.g., green if blue is active)
+        # Patch service selector if it exists
         - script: |
-            if [ "$(activeColor)" = "blue" ]; then
-              OLD_COLOR=green
+            echo "Trying to patch service selector to color=$(activeColor)..."
+            if kubectl get svc $(imageName)-svc -n $(namespace); then
+              kubectl patch svc $(imageName)-svc -n $(namespace) -p \
+                "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$(activeColor)\"}}}"
             else
-              OLD_COLOR=blue
+              echo "⚠️ Service $(imageName)-svc not found. Skipping patch."
             fi
-            echo "Deleting old deployment: $(imageName)-$OLD_COLOR"
-            helm uninstall $(imageName)-$OLD_COLOR -n $(namespace) || true
-          displayName: "Cleanup Old Color Deployment"
+          displayName: "Switch Service Selector (Blue-Green)"
