@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: my-app/helm   # ✅ Updated path to where Chart.yaml lives
+  helmChartPath: my-app/helm/flask-sample-app  # 👈 Ensure this is the correct relative path to Chart.yaml
 
 pool:
   name: terraform agent
@@ -31,17 +31,17 @@ stages:
           displayName: "Debug: List Helm Chart Source Folder"
 
         - script: |
-            echo "Building Docker image..."
+            echo "🐳 Building Docker image..."
             docker build --platform linux/amd64 \
               -t $(acrLoginServer)/$(imageName):$(Build.BuildId) \
               -f my-app/Dockerfile ./my-app
           displayName: "Build Docker Image"
 
         - script: docker images
-          displayName: "List Docker Images"
+          displayName: "📸 List Docker Images"
 
         - task: AzureCLI@2
-          displayName: "Login to ACR and Push Docker Image"
+          displayName: "🔐 Login to ACR and Push Docker Image"
           inputs:
             azureSubscription: $(azureSubscription)
             scriptType: bash
@@ -51,14 +51,14 @@ stages:
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
         - task: CopyFiles@2
-          displayName: "Copy Helm Chart to Staging Folder"
+          displayName: "📁 Copy Helm Chart to Staging Folder"
           inputs:
             SourceFolder: $(helmChartPath)
             Contents: '**'
             TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
 
         - script: |
-            echo "Listing Helm chart files in artifact staging directory:"
+            echo "📦 Listing Helm chart files in artifact staging directory:"
             ls -laR $(Build.ArtifactStagingDirectory)/helm-chart
           displayName: "Debug: List Helm Chart files in artifact staging"
 
@@ -66,7 +66,7 @@ stages:
           artifact: helm-chart
 
 - stage: DeployToAKS
-  displayName: "Deploy to AKS with Helm (Blue-Green)"
+  displayName: "🚀 Deploy to AKS with Helm (Blue-Green)"
   dependsOn: BuildAndPush
   jobs:
     - job: Deploy
@@ -77,12 +77,12 @@ stages:
           artifact: helm-chart
 
         - task: HelmInstaller@1
-          displayName: "Install Helm"
+          displayName: "📥 Install Helm"
           inputs:
             helmVersionToInstall: '3.13.3'
 
         - task: AzureCLI@2
-          displayName: "Get AKS Credentials"
+          displayName: "🔑 Get AKS Credentials"
           inputs:
             azureSubscription: $(azureSubscription)
             scriptType: bash
@@ -94,24 +94,24 @@ stages:
                 --overwrite-existing
 
         - script: |
-            echo "Listing downloaded helm-chart artifact directory structure:"
+            echo "🔎 Listing downloaded helm-chart artifact directory structure:"
             ls -laR $(Pipeline.Workspace)/helm-chart
 
             CHART_PATH=$(find $(Pipeline.Workspace)/helm-chart -name Chart.yaml -exec dirname {} \; | head -n1)
-            echo "Detected CHART_PATH=$CHART_PATH"
+            echo "📍 Detected CHART_PATH=$CHART_PATH"
 
             if [ -z "$CHART_PATH" ]; then
               echo "❌ Error: Could not find Chart.yaml, aborting."
               exit 1
             fi
 
-            echo "Ensuring namespace exists..."
+            echo "🛠️ Ensuring namespace '$(namespace)' exists..."
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
 
             RELEASE_NAME=$(imageName)-$(activeColor)
             IMAGE_TAG=$(Build.BuildId)
 
-            echo "Deploying Helm release $RELEASE_NAME from $CHART_PATH"
+            echo "📦 Deploying Helm release '$RELEASE_NAME' with tag '$IMAGE_TAG'"
             helm upgrade --install $RELEASE_NAME "$CHART_PATH" \
               --namespace $(namespace) \
               --set image.repository=$(acrLoginServer)/$(imageName) \
@@ -120,11 +120,11 @@ stages:
               --set service.type=NodePort \
               --set activeColor=$(activeColor)
 
-            echo "Switching service selector to color=$(activeColor)..."
+            echo "🔁 Switching service selector to color=$(activeColor)..."
             if kubectl get svc $(imageName)-svc -n $(namespace); then
               kubectl patch svc $(imageName)-svc -n $(namespace) -p \
                 "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$(activeColor)\"}}}"
             else
               echo "⚠️ Service $(imageName)-svc not found, skipping patch."
             fi
-          displayName: "Deploy with Helm (Blue-Green) and Switch Service"
+          displayName: "Helm Deploy and Blue-Green Switch"
