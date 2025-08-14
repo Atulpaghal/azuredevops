@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: flask-sample-app   # ✅ Correct path to Helm chart folder containing Chart.yaml
+  helmChartPath: my-app/flask-sample-app   # Corrected path to Helm chart
 
 pool:
   name: terraform agent
@@ -53,7 +53,7 @@ stages:
         - task: CopyFiles@2
           displayName: "📦 Copy Helm Chart to Staging Folder"
           inputs:
-            SourceFolder: $(helmChartPath)    # ✅ Corrected here
+            SourceFolder: $(helmChartPath)
             Contents: '**'
             TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
 
