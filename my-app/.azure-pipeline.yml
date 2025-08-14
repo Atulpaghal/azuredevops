@@ -46,7 +46,7 @@ stages:
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
         # Publish Helm chart as artifact
-        - publish: helm
+        - publish: my-app/helm
           artifact: helm-chart
 
 # ---------------------------------------------------
