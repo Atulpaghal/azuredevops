@@ -11,7 +11,7 @@ variables:
   aksResourceGroup: my-aks-cluster-rg
   aksClusterName: my-aks-cluster
   namespace: app3
-  activeColor: blue
+  activeColor: green
   helmChartPath: my-app/flask-sample-app
 
 pool:
