@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: my-app/helm  # <-- Update this to your actual chart folder relative path
+  helmChartPath: my-app/helm   # <-- Update this to your actual Helm chart folder path
 
 pool:
   name: terraform agent
@@ -56,6 +56,11 @@ stages:
             SourceFolder: $(helmChartPath)
             Contents: '**'
             TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
+
+        - script: |
+            echo "Listing Helm chart files in artifact staging directory:"
+            ls -laR $(Build.ArtifactStagingDirectory)/helm-chart
+          displayName: "Debug: List Helm Chart files in artifact staging"
 
         - publish: $(Build.ArtifactStagingDirectory)/helm-chart
           artifact: helm-chart
