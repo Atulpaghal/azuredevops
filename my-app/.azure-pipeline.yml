@@ -1,0 +1,121 @@
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  imageName: flask-sample-app
+  acrName: atulpaghal2025xyz
+  acrLoginServer: atulpaghal2025xyz.azurecr.io
+  azureSubscription: AzureSP-Terraform
+  aksResourceGroup: my-aks-cluster-rg
+  aksClusterName: my-aks-cluster
+  namespace: app3
+  activeColor: blue # toggle between 'blue' and 'green'
+
+pool:
+  name: terraform agent
+
+stages:
+# ---------------------------------------------------
+# Stage 1: Build and Push Docker Image to ACR
+# ---------------------------------------------------
+- stage: BuildAndPush
+  displayName: "Build and Push Docker Image to ACR"
+  jobs:
+    - job: Build
+      steps:
+        - checkout: self
+
+        - script: |
+            echo "Building Docker image for linux/amd64 platform..."
+            docker build --platform linux/amd64 -t $(acrLoginServer)/$(imageName):$(Build.BuildId) -f app/Dockerfile ./app
+          displayName: "Build Docker Image"
+
+        - script: docker images
+          displayName: "List Docker Images"
+
+        - task: AzureCLI@2
+          displayName: "Login to ACR and Push Docker Image"
+          inputs:
+            azureSubscription: $(azureSubscription)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az acr login --name $(acrName)
+              docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
+
+        # Publish Helm chart as artifact
+        - publish: app/helm
+          artifact: helm-chart
+
+# ---------------------------------------------------
+# Stage 2: Deploy to AKS via Helm (Blue-Green)
+# ---------------------------------------------------
+- stage: DeployToAKS
+  displayName: "Deploy to AKS using Helm (Blue-Green)"
+  dependsOn: BuildAndPush
+  jobs:
+    - job: Deploy
+      steps:
+        - checkout: self
+
+        # Download Helm chart artifact
+        - download: current
+          artifact: helm-chart
+
+        # Get AKS credentials
+        - task: AzureCLI@2
+          displayName: "Get AKS Credentials"
+          inputs:
+            azureSubscription: $(azureSubscription)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az aks get-credentials \
+                --resource-group $(aksResourceGroup) \
+                --name $(aksClusterName) \
+                --overwrite-existing
+
+        # Create namespace if it doesn't exist
+        - script: |
+            kubectl get ns $(namespace) || kubectl create ns $(namespace)
+          displayName: "Ensure Namespace Exists"
+
+        # Deploy using Helm with blue-green strategy
+        - task: AzureCLI@2
+          displayName: "Deploy via Helm (Blue-Green)"
+          inputs:
+            azureSubscription: $(azureSubscription)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              COLOR=$(activeColor)
+              RELEASE_NAME=$(imageName)-$COLOR
+              IMAGE_TAG=$(Build.BuildId)
+
+              echo "Deploying with Helm release: $RELEASE_NAME"
+              echo "Image Tag: $IMAGE_TAG"
+
+              helm upgrade --install $RELEASE_NAME helm-chart/app3 \
+                --namespace $(namespace) \
+                --set image.repository=$(acrLoginServer)/$(imageName) \
+                --set image.tag=$IMAGE_TAG \
+                --set replicaCount=2 \
+                --set service.type=NodePort \
+                --set activeColor=$COLOR
+
+              echo "Switching service selector to color=$COLOR"
+              kubectl patch service $(imageName)-svc -n $(namespace) -p \
+                "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$COLOR\"}}}"
+
+        # (Optional) Cleanup old color (e.g., green if blue is active)
+        - script: |
+            if [ "$(activeColor)" = "blue" ]; then
+              OLD_COLOR=green
+            else
+              OLD_COLOR=blue
+            fi
+            echo "Deleting old deployment: $(imageName)-$OLD_COLOR"
+            helm uninstall $(imageName)-$OLD_COLOR -n $(namespace) || true
+          displayName: "Cleanup Old Color Deployment"
