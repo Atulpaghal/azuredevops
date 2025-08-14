@@ -11,16 +11,16 @@ variables:
   aksResourceGroup: my-aks-cluster-rg
   aksClusterName: my-aks-cluster
   namespace: app3
-  activeColor: blue # This can be toggled manually or automated
+  activeColor: blue
   helmChartPath: my-app/helm
 
 pool:
   name: terraform agent
 
-stages:
-# ---------------------------------------------------
+# --------------------------------------------
 # Stage 1: Build and Push Docker Image to ACR
-# ---------------------------------------------------
+# --------------------------------------------
+stages:
 - stage: BuildAndPush
   displayName: "Build and Push Docker Image to ACR"
   jobs:
@@ -48,19 +48,13 @@ stages:
               az acr login --name $(acrName)
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
-        # Verify chart path
-        - script: |
-            echo "Checking Helm chart files:"
-            ls -R $(helmChartPath)
-          displayName: "Verify Helm Chart Directory"
-
-        # Publish Helm chart as artifact
+        # Publish Helm chart from correct path
         - publish: $(helmChartPath)
           artifact: helm-chart
 
-# ---------------------------------------------------
+# --------------------------------------------
 # Stage 2: Deploy to AKS using Helm
-# ---------------------------------------------------
+# --------------------------------------------
 - stage: DeployToAKS
   displayName: "Deploy to AKS with Helm (Blue-Green)"
   dependsOn: BuildAndPush
@@ -69,7 +63,7 @@ stages:
       steps:
         - checkout: self
 
-        # Download Helm chart
+        # Download the published helm-chart artifact
         - download: current
           artifact: helm-chart
 
@@ -92,38 +86,47 @@ stages:
                 --name $(aksClusterName) \
                 --overwrite-existing
 
-        # Create namespace if it doesn't exist
+        # Debug: list chart contents
         - script: |
+            echo "Contents of Helm Chart Artifact:"
+            ls -lR $(Pipeline.Workspace)/helm-chart
+          displayName: "Debug: Helm Chart Contents"
+
+        # Ensure namespace exists
+        - script: |
+            echo "Checking/creating namespace: $(namespace)"
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
           displayName: "Ensure Namespace Exists"
 
-        # Deploy using Helm
-        - task: AzureCLI@2
-          displayName: "Deploy with Helm (Blue-Green)"
-          inputs:
-            azureSubscription: $(azureSubscription)
-            scriptType: bash
-            scriptLocation: inlineScript
-            inlineScript: |
-              RELEASE_NAME=$(imageName)-$(activeColor)
-              IMAGE_TAG=$(Build.BuildId)
-
-              echo "Deploying Helm release: $RELEASE_NAME"
-              helm upgrade --install $RELEASE_NAME $(Pipeline.Workspace)/helm-chart \
-                --namespace $(namespace) \
-                --set image.repository=$(acrLoginServer)/$(imageName) \
-                --set image.tag=$IMAGE_TAG \
-                --set replicaCount=2 \
-                --set service.type=NodePort \
-                --set activeColor=$(activeColor)
-
-        # Patch service selector if it exists
+        # Deploy with Helm
         - script: |
-            echo "Trying to patch service selector to color=$(activeColor)..."
+            RELEASE_NAME=$(imageName)-$(activeColor)
+            IMAGE_TAG=$(Build.BuildId)
+            CHART_PATH="$(Pipeline.Workspace)/helm-chart"
+
+            echo "Deploying Helm release: $RELEASE_NAME"
+            helm upgrade --install $RELEASE_NAME $CHART_PATH \
+              --namespace $(namespace) \
+              --set image.repository=$(acrLoginServer)/$(imageName) \
+              --set image.tag=$IMAGE_TAG \
+              --set replicaCount=2 \
+              --set service.type=NodePort \
+              --set activeColor=$(activeColor)
+          displayName: "Deploy with Helm (Blue-Green)"
+
+        # Optional: list services for debug
+        - script: |
+            echo "Listing services in namespace $(namespace):"
+            kubectl get svc -n $(namespace)
+          displayName: "List Services in Namespace"
+
+        # Patch service to switch active color
+        - script: |
+            echo "Switching service selector to color=$(activeColor)..."
             if kubectl get svc $(imageName)-svc -n $(namespace); then
               kubectl patch svc $(imageName)-svc -n $(namespace) -p \
                 "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$(activeColor)\"}}}"
             else
               echo "⚠️ Service $(imageName)-svc not found. Skipping patch."
             fi
-          displayName: "Switch Service Selector (Blue-Green)"
+          displayName: "Switch Service Selector for Blue-Green"
