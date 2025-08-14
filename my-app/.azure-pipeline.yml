@@ -48,7 +48,7 @@ stages:
               az acr login --name $(acrName)
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
-        # Publish Helm chart from correct path
+        # Publish Helm chart (correct root directory)
         - publish: $(helmChartPath)
           artifact: helm-chart
 
@@ -63,11 +63,11 @@ stages:
       steps:
         - checkout: self
 
-        # Download the published helm-chart artifact
+        # Download published Helm chart artifact
         - download: current
           artifact: helm-chart
 
-        # Install Helm
+        # Install Helm CLI
         - task: HelmInstaller@1
           displayName: "Install Helm"
           inputs:
@@ -86,25 +86,27 @@ stages:
                 --name $(aksClusterName) \
                 --overwrite-existing
 
-        # Debug: list chart contents
+        # Debug chart contents
         - script: |
-            echo "Contents of Helm Chart Artifact:"
-            ls -lR $(Pipeline.Workspace)/helm-chart
-          displayName: "Debug: Helm Chart Contents"
+            echo "Listing contents of downloaded Helm chart:"
+            ls -laR $(Pipeline.Workspace)/helm-chart
+          displayName: "Debug: Helm Chart Folder"
 
         # Ensure namespace exists
         - script: |
-            echo "Checking/creating namespace: $(namespace)"
+            echo "Creating namespace $(namespace) if it doesn't exist..."
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
           displayName: "Ensure Namespace Exists"
 
-        # Deploy with Helm
+        # Deploy using Helm
         - script: |
             RELEASE_NAME=$(imageName)-$(activeColor)
             IMAGE_TAG=$(Build.BuildId)
             CHART_PATH="$(Pipeline.Workspace)/helm-chart"
 
             echo "Deploying Helm release: $RELEASE_NAME"
+            echo "Chart path: $CHART_PATH"
+
             helm upgrade --install $RELEASE_NAME $CHART_PATH \
               --namespace $(namespace) \
               --set image.repository=$(acrLoginServer)/$(imageName) \
@@ -114,13 +116,13 @@ stages:
               --set activeColor=$(activeColor)
           displayName: "Deploy with Helm (Blue-Green)"
 
-        # Optional: list services for debug
+        # Debug: List current services
         - script: |
-            echo "Listing services in namespace $(namespace):"
+            echo "Services in namespace $(namespace):"
             kubectl get svc -n $(namespace)
-          displayName: "List Services in Namespace"
+          displayName: "Debug: List Services"
 
-        # Patch service to switch active color
+        # Patch service selector for blue-green switch
         - script: |
             echo "Switching service selector to color=$(activeColor)..."
             if kubectl get svc $(imageName)-svc -n $(namespace); then
@@ -129,4 +131,4 @@ stages:
             else
               echo "⚠️ Service $(imageName)-svc not found. Skipping patch."
             fi
-          displayName: "Switch Service Selector for Blue-Green"
+          displayName: "Blue-Green: Switch Service Selector"
