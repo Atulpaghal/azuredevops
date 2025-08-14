@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: my-app/helm/flask-sample-app  # 👈 Ensure this is the correct relative path to Chart.yaml
+  helmChartPath: my-app/helm  # ✅ Corrected path
 
 pool:
   name: terraform agent
@@ -31,14 +31,14 @@ stages:
           displayName: "Debug: List Helm Chart Source Folder"
 
         - script: |
-            echo "🐳 Building Docker image..."
+            echo "🛠️ Building Docker image..."
             docker build --platform linux/amd64 \
               -t $(acrLoginServer)/$(imageName):$(Build.BuildId) \
               -f my-app/Dockerfile ./my-app
           displayName: "Build Docker Image"
 
         - script: docker images
-          displayName: "📸 List Docker Images"
+          displayName: "🐳 List Docker Images"
 
         - task: AzureCLI@2
           displayName: "🔐 Login to ACR and Push Docker Image"
@@ -51,16 +51,16 @@ stages:
               docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
 
         - task: CopyFiles@2
-          displayName: "📁 Copy Helm Chart to Staging Folder"
+          displayName: "📦 Copy Helm Chart to Staging Folder"
           inputs:
             SourceFolder: $(helmChartPath)
             Contents: '**'
             TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
 
         - script: |
-            echo "📦 Listing Helm chart files in artifact staging directory:"
+            echo "📂 Listing Helm chart files in artifact staging directory:"
             ls -laR $(Build.ArtifactStagingDirectory)/helm-chart
-          displayName: "Debug: List Helm Chart files in artifact staging"
+          displayName: "Debug: List Helm Chart Files in Artifact Staging"
 
         - publish: $(Build.ArtifactStagingDirectory)/helm-chart
           artifact: helm-chart
@@ -94,37 +94,8 @@ stages:
                 --overwrite-existing
 
         - script: |
-            echo "🔎 Listing downloaded helm-chart artifact directory structure:"
+            echo "📂 Listing downloaded Helm chart artifact directory:"
             ls -laR $(Pipeline.Workspace)/helm-chart
 
             CHART_PATH=$(find $(Pipeline.Workspace)/helm-chart -name Chart.yaml -exec dirname {} \; | head -n1)
-            echo "📍 Detected CHART_PATH=$CHART_PATH"
-
-            if [ -z "$CHART_PATH" ]; then
-              echo "❌ Error: Could not find Chart.yaml, aborting."
-              exit 1
-            fi
-
-            echo "🛠️ Ensuring namespace '$(namespace)' exists..."
-            kubectl get ns $(namespace) || kubectl create ns $(namespace)
-
-            RELEASE_NAME=$(imageName)-$(activeColor)
-            IMAGE_TAG=$(Build.BuildId)
-
-            echo "📦 Deploying Helm release '$RELEASE_NAME' with tag '$IMAGE_TAG'"
-            helm upgrade --install $RELEASE_NAME "$CHART_PATH" \
-              --namespace $(namespace) \
-              --set image.repository=$(acrLoginServer)/$(imageName) \
-              --set image.tag=$IMAGE_TAG \
-              --set replicaCount=2 \
-              --set service.type=NodePort \
-              --set activeColor=$(activeColor)
-
-            echo "🔁 Switching service selector to color=$(activeColor)..."
-            if kubectl get svc $(imageName)-svc -n $(namespace); then
-              kubectl patch svc $(imageName)-svc -n $(namespace) -p \
-                "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$(activeColor)\"}}}"
-            else
-              echo "⚠️ Service $(imageName)-svc not found, skipping patch."
-            fi
-          displayName: "Helm Deploy and Blue-Green Switch"
+            echo "✅ Detected CHART_PATH=$CH_
