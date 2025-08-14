@@ -12,7 +12,7 @@ variables:
   aksClusterName: my-aks-cluster
   namespace: app3
   activeColor: blue
-  helmChartPath: my-app/helm  # ✅ Corrected path
+  helmChartPath: my-app/helm  # Your local helm chart source
 
 pool:
   name: terraform agent
@@ -53,7 +53,7 @@ stages:
         - task: CopyFiles@2
           displayName: "📦 Copy Helm Chart to Staging Folder"
           inputs:
-            SourceFolder: $(helmChartPath)
+            SourceFolder: $(helmChartPath)/flask-sample-app  # <-- Copy the full chart dir!
             Contents: '**'
             TargetFolder: $(Build.ArtifactStagingDirectory)/helm-chart
 
@@ -97,7 +97,7 @@ stages:
             echo "📂 Listing downloaded Helm chart artifact directory:"
             ls -laR $(Pipeline.Workspace)/helm-chart
 
-            CHART_PATH=$(find $(Pipeline.Workspace)/helm-chart -name Chart.yaml -exec dirname {} \; | head -n1)
+            CHART_PATH=$(find "$(Pipeline.Workspace)/helm-chart" -name Chart.yaml -exec dirname {} \; | head -n1)
             echo "✅ Detected CHART_PATH=$CHART_PATH"
 
             if [ -z "$CHART_PATH" ]; then
@@ -105,13 +105,13 @@ stages:
               exit 1
             fi
 
-            echo "🛠️ Ensuring namespace $(namespace) exists..."
+            echo "Ensuring namespace exists..."
             kubectl get ns $(namespace) || kubectl create ns $(namespace)
 
             RELEASE_NAME=$(imageName)-$(activeColor)
             IMAGE_TAG=$(Build.BuildId)
 
-            echo "🚀 Deploying Helm release $RELEASE_NAME from $CHART_PATH"
+            echo "Deploying Helm release $RELEASE_NAME from $CHART_PATH"
             helm upgrade --install $RELEASE_NAME "$CHART_PATH" \
               --namespace $(namespace) \
               --set image.repository=$(acrLoginServer)/$(imageName) \
@@ -120,7 +120,7 @@ stages:
               --set service.type=NodePort \
               --set activeColor=$(activeColor)
 
-            echo "🔄 Switching service selector to color=$(activeColor)..."
+            echo "Switching service selector to color=$(activeColor)..."
             if kubectl get svc $(imageName)-svc -n $(namespace); then
               kubectl patch svc $(imageName)-svc -n $(namespace) -p \
                 "{\"spec\": {\"selector\": {\"app\": \"$(imageName)\", \"color\": \"$(activeColor)\"}}}"
