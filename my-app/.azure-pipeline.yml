@@ -100,7 +100,16 @@ stages:
                 --overwrite-existing
 
         - script: |
-            echo "📂 Listing downloaded Helm chart artifact directory:"
+            echo "📂 Listing downloaded Helm chart artifact directory before fix:"
+            ls -laR $(Pipeline.Workspace)/helm-chart
+
+            # Fix for helm case sensitive Chart.yaml file
+            if [ -f "$(Pipeline.Workspace)/helm-chart/flask-sample-app/chart.yaml" ]; then
+              echo "🔄 Renaming chart.yaml to Chart.yaml for Helm compatibility"
+              mv $(Pipeline.Workspace)/helm-chart/flask-sample-app/chart.yaml $(Pipeline.Workspace)/helm-chart/flask-sample-app/Chart.yaml
+            fi
+
+            echo "📂 Listing downloaded Helm chart artifact directory after fix:"
             ls -laR $(Pipeline.Workspace)/helm-chart
 
             CHART_PATH="$(Pipeline.Workspace)/helm-chart/flask-sample-app"
