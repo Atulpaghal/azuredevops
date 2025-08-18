@@ -19,5 +19,5 @@ spec:
         - name: flask-app
           image: <ACR_LOGIN_SERVER>/flask-sample-app:latest
           ports:
-            - containerPort: 5000
+            - containerPort: 80
           imagePullPolicy: Always
