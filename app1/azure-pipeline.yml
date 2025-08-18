@@ -74,7 +74,7 @@ stages:
 
           # Apply Kubernetes manifests with injected ACR login server
           - script: |
-              kubectl apply -f app/k8s/namespace.yaml
+              kubectl apply -f app1/k8s/namespace.yaml
               sed "s|<ACR_LOGIN_SERVER>|$(acrLoginServer)|g" app/k8s/deployment.yaml | kubectl apply -f -
               kubectl apply -f app/k8s/service.yaml
             displayName: "Apply Kubernetes Manifests"
