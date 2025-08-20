@@ -3,8 +3,9 @@
 trigger:
 - main
 
+# Use Microsoft-hosted agent
 pool:
-  name: terraform agent
+  vmImage: 'windows-latest'
 
 variables:
   buildConfiguration: 'Release'
