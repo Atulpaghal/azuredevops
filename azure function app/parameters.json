@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "Central US"
+    },
+    "functionAppName": {
+      "value": "atul-functionapp-001"
+    },
+    "webAppName": {
+      "value": "atul-webapp-001"
+    },
+    "storageAccountName": {
+      "value": "atulstorageabc123x"
+    },
+    "appServicePlanName": {
+      "value": "atul-appservice-plan"
+    },
+    "functionHostingPlanName": {
+      "value": "atul-function-consumption-plan"
+    }
+  }
+}
