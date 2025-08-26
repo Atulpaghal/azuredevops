@@ -1,12 +1,12 @@
 trigger:
-- main  # or your preferred branch
+- main
 
 pool:
   name: terraform agent
 
 variables:
-  azureSubscription: 'AzureSP-Terraform' # Azure DevOps Service Connection name
-  scriptPath: 'Tag-AzureResource.ps1'
+  azureSubscription: 'AzureSP-Terraform'
+  scriptPath: 'powershell/Tag-AzureResource.ps1'
 
 stages:
 - stage: TagResources
