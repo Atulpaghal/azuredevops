@@ -2,7 +2,7 @@ trigger:
 - main
 
 pool:
-  vmImage: 'windows-latest'  # Use hosted agent with PowerShell preinstalled
+  name: terraform agent
 
 variables:
   azureSubscription: 'AzureSP-Terraform'
