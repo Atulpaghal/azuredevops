@@ -1,32 +1,34 @@
-trigger:
-- main
+trigger: none  # Manual run only
 
 pool:
-  name: terraform agent
+  name: terraform agent  # Your self-hosted agent pool name
 
 variables:
-  azureSubscription: 'AzureSP-Terraform'
+  azureSubscription: 'AzureSP-Terraform'  # Your Azure DevOps service connection name
   scriptPath: 'powershell/Tag-AzureResource.ps1'
 
 stages:
 - stage: TagResources
+  displayName: "Tag Azure Resources"
   jobs:
   - job: TagAzureResources
+    displayName: "Run Tagging Script"
     steps:
     - checkout: self
 
     - task: AzurePowerShell@5
+      displayName: "Tag AKS Cluster"
       inputs:
         azureSubscription: '$(azureSubscription)'
         ScriptType: 'FilePath'
         ScriptPath: '$(Build.SourcesDirectory)/$(scriptPath)'
         ScriptArguments: >
-          -ResourceGroupName 'myResourceGroup'
-          -ResourceName 'myResourceName'
-          -ResourceType 'Microsoft.Compute/virtualMachines'
-          -Purpose 'WebApp'
-          -Role 'Frontend'
+          -ResourceGroupName 'my-aks-cluster-rg'
+          -ResourceName 'my-aks-cluster'
+          -ResourceType 'Microsoft.ContainerService/managedClusters'
+          -Purpose 'Kubernetes'
+          -Role 'Cluster'
           -DeploymentType 'CI/CD'
-          -Owner 'johndoe@company.com'
+          -Owner 'atul.paghal@company.com'
           -Environment 'Dev'
         azurePowerShellVersion: 'LatestVersion'
