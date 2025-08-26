@@ -1,0 +1,32 @@
+trigger:
+- main  # or your preferred branch
+
+pool:
+  name: terraform agent
+
+variables:
+  azureSubscription: 'AzureSP-Terraform' # Azure DevOps Service Connection name
+  scriptPath: 'Tag-AzureResource.ps1'
+
+stages:
+- stage: TagResources
+  jobs:
+  - job: TagAzureResources
+    steps:
+    - checkout: self
+
+    - task: AzurePowerShell@5
+      inputs:
+        azureSubscription: '$(azureSubscription)'
+        ScriptType: 'FilePath'
+        ScriptPath: '$(Build.SourcesDirectory)/$(scriptPath)'
+        ScriptArguments: >
+          -ResourceGroupName 'myResourceGroup'
+          -ResourceName 'myResourceName'
+          -ResourceType 'Microsoft.Compute/virtualMachines'
+          -Purpose 'WebApp'
+          -Role 'Frontend'
+          -DeploymentType 'CI/CD'
+          -Owner 'johndoe@company.com'
+          -Environment 'Dev'
+        azurePowerShellVersion: 'LatestVersion'
