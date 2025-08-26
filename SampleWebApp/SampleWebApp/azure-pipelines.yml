@@ -1,7 +1,6 @@
 # azure-pipelines.yml
 
-trigger:
-- main
+trigger: none
 
 pool:
   name: terraform agent
